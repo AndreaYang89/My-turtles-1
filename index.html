@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🐢 萌龟成长档案</title>
+    <style>
+        /* --- 全局样式 --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: #f0fdf4;
+            color: #333;
+            scrollbar-width: none; 
+            -ms-overflow-style: none;
+        }
+        body::-webkit-scrollbar { display: none; }
+        
+        .container {
+            height: 100vh;
+            width: 100vw;
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+        }
+        
+        /* --- 页面与背景 --- */
+        .page {
+            height: 100vh;
+            width: 100vw;
+            scroll-snap-align: start;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            position: relative;
+        }
+        .page:nth-child(5n+1) { background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%); }
+        .page:nth-child(5n+2) { background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); }
+        .page:nth-child(5n+3) { background: linear-gradient(135deg, #fccb90 0%, #d57eeb 100%); }
+        .page:nth-child(5n+4) { background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%); }
+        .page:nth-child(5n+5) { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); }
+
+        /* --- 卡片容器 --- */
+        .card-container {
+            width: 100%;
+            max-width: 380px;
+            height: 85vh;
+            position: relative;
+            perspective: 1000px;
+        }
+
+        .card-face {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            backface-visibility: hidden;
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            background: rgba(255, 255, 255, 0.95);
+            overflow: hidden;
+            transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-front { transform: rotateY(0deg); z-index: 2; }
+        
+        .card-back {
+            transform: rotateY(180deg);
+            background: #fffef0;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .card-container.flipped .card-front { transform: rotateY(-180deg); }
+        .card-container.flipped .card-back { transform: rotateY(0deg); }
+
+        /* --- 照片区域（新增上传样式） --- */
+        .photo-area { 
+            flex: 4; 
+            background: #eee; 
+            position: relative; 
+            max-height: 45%; 
+            cursor: pointer; /* 提示可点击 */
+        }
+        .photo-area img { width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s;}
+        
+        /* 拍照图标遮罩 */
+        .photo-overlay {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            pointer-events: none; /* 点击穿透 */
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .info-area { flex: 5; padding: 15px 20px; display: flex; flex-direction: column; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .name { font-size: 24px; font-weight: bold; color: #2c3e50; }
+        .gender-badge { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+        .female { background-color: #ffdde1; color: #ee9ca7; }
+        .male { background-color: #c2e9fb; color: #5b86e5; }
+        .unknown { background-color: #e2e2e2; color: #888; }
+        
+        .breed-info { font-size: 12px; color: #666; margin-bottom: 8px; background: #f0f0f0; display: inline-block; padding: 2px 6px; border-radius: 4px; align-self: flex-start; }
+        .meta { font-size: 12px; color: #7f8c8d; margin-bottom: 10px; display: flex; gap: 10px; font-weight: 500; }
+        .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+        .tag { font-size: 10px; padding: 2px 6px; background-color: #f0fdf4; border: 1px solid #86efac; color: #166534; border-radius: 6px; }
+        .desc { font-size: 13px; line-height: 1.4; color: #555; background: #f9f9f9; padding: 10px; border-radius: 10px; flex-grow: 1; overflow-y: auto; }
+
+        .btn-diary {
+            margin-top: 10px;
+            padding: 10px;
+            background: #FF9A9E;
+            color: white;
+            text-align: center;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(255, 154, 158, 0.4);
+        }
+
+        /* --- 背面样式 --- */
+        .back-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .back-title { font-size: 16px; font-weight: bold; color: #333; }
+        .btn-back { background: none; border: none; font-size: 20px; }
+        .section-title { font-size: 14px; color: #888; margin-top: 10px; margin-bottom: 5px; font-weight: bold; }
+        .diary-input { width: 100%; height: 100px; border: 1px solid #eee; background: #fff; padding: 10px; border-radius: 8px; font-size: 14px; resize: none; margin-bottom: 10px; font-family: inherit; }
+        .measure-box { background: #fff; padding: 10px; border-radius: 10px; border: 1px solid #eee; margin-bottom: 10px; }
+        .input-group { display: flex; gap: 5px; margin-bottom: 8px; }
+        .input-date { flex: 2; border: 1px solid #ddd; border-radius: 6px; padding: 5px; font-size: 12px; }
+        .input-len { flex: 1; border: 1px solid #ddd; border-radius: 6px; padding: 5px; font-size: 12px; }
+        .btn-add { flex: 1; background: #86efac; color: #166534; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; }
+        .history-list { list-style: none; max-height: 150px; overflow-y: auto; }
+        .history-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #e0e0e0; font-size: 13px; color: #555; }
+        .empty-tip { font-size: 12px; color: #ccc; text-align: center; padding: 10px; }
+        .arrow-down { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); color: white; animation: bounce 2s infinite; opacity: 0.8; font-size: 20px; pointer-events: none; z-index: 5; }
+        @keyframes bounce { 0%, 20%, 50%, 80%, 100% {transform: translateX(-50%) translateY(0);} 40% {transform: translateX(-50%) translateY(-10px);} 60% {transform: translateX(-50%) translateY(-5px);} }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <section class="page">
+            <div class="card-container" id="turtle-pipi">
+                <div class="card-face card-front">
+                    <div class="photo-area" onclick="triggerUpload('turtle-pipi')">
+                        <img id="img-turtle-pipi" src="https://images.unsplash.com/photo-1437622643473-f66448677488?w=800&q=80">
+                        <div class="photo-overlay">📷 换照片</div>
+                        <input type="file" id="file-turtle-pipi" hidden accept="image/*" onchange="uploadPhoto(event, 'turtle-pipi')">
+                    </div>
+                    <div class="info-area">
+                        <div class="header"><div class="name">🐢 皮皮</div><span class="gender-badge female">♀ MM</span></div>
+                        <div class="breed-info">草龟/忍者龟预备役</div>
+                        <div class="tags"><span class="tag">#社恐</span><span class="tag">#干饭王</span></div>
+                        <div class="desc">容易害羞的小怂包，智商超高！一到饭点跑得飞快。</div>
+                        <div class="btn-diary" onclick="flipCard('turtle-pipi')">📝 记录 / 测量</div>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="back-header"><span class="back-title">📝 档案本</span><button class="btn-back" onclick="flipCard('turtle-pipi')">↩️</button></div>
+                    <div class="section-title">📒 随笔日记</div>
+                    <textarea class="diary-input" placeholder="记录今天的小趣事..." oninput="saveDiary('turtle-pipi', this.value)"></textarea>
+                    <div class="section-title">📏 成长记录 (体长cm)</div>
+                    <div class="measure-box">
+                        <div class="input-group"><input type="date" class="input-date" id="date-turtle-pipi"><input type="number" class="input-len" id="len-turtle-pipi" placeholder="cm" step="0.1"><button class="btn-add" onclick="addRecord('turtle-pipi')">添加</button></div>
+                        <ul class="history-list" id="list-turtle-pipi"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow-down">⬇️</div>
+        </section>
+
+        <section class="page">
+            <div class="card-container" id="turtle-zhugui">
+                <div class="card-face card-front">
+                    <div class="photo-area" onclick="triggerUpload('turtle-zhugui')">
+                        <img id="img-turtle-zhugui" src="https://images.unsplash.com/photo-1518659526383-a1811cb48ebb?w=800&q=80">
+                        <div class="photo-overlay">📷 换照片</div>
+                        <input type="file" id="file-turtle-zhugui" hidden accept="image/*" onchange="uploadPhoto(event, 'turtle-zhugui')">
+                    </div>
+                    <div class="info-area">
+                        <div class="header"><div class="name">🐢 猪龟</div><span class="gender-badge female">♀ MM</span></div>
+                        <div class="breed-info">缸霸</div>
+                        <div class="tags"><span class="tag">#嘴欠</span><span class="tag">#社牛</span></div>
+                        <div class="desc">喜欢试图咬室友，游泳能力极强的小霸王。</div>
+                        <div class="btn-diary" onclick="flipCard('turtle-zhugui')">📝 记录 / 测量</div>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="back-header"><span class="back-title">📝 档案本</span><button class="btn-back" onclick="flipCard('turtle-zhugui')">↩️</button></div>
+                    <div class="section-title">📒 随笔日记</div>
+                    <textarea class="diary-input" placeholder="记录今天的小趣事..." oninput="saveDiary('turtle-zhugui', this.value)"></textarea>
+                    <div class="section-title">📏 成长记录 (体长cm)</div>
+                    <div class="measure-box">
+                        <div class="input-group"><input type="date" class="input-date" id="date-turtle-zhugui"><input type="number" class="input-len" id="len-turtle-zhugui" placeholder="cm" step="0.1"><button class="btn-add" onclick="addRecord('turtle-zhugui')">添加</button></div>
+                        <ul class="history-list" id="list-turtle-zhugui"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow-down">⬇️</div>
+        </section>
+
+        <section class="page">
+            <div class="card-container" id="turtle-waiwai">
+                <div class="card-face card-front">
+                    <div class="photo-area" onclick="triggerUpload('turtle-waiwai')">
+                        <img id="img-turtle-waiwai" src="https://images.unsplash.com/photo-1482434368313-47f980775d91?w=800&q=80">
+                        <div class="photo-overlay">📷 换照片</div>
+                        <input type="file" id="file-turtle-waiwai" hidden accept="image/*" onchange="uploadPhoto(event, 'turtle-waiwai')">
+                    </div>
+                    <div class="info-area">
+                        <div class="header"><div class="name">🐢 歪歪</div><span class="gender-badge female">♀ MM</span></div>
+                        <div class="breed-info">草龟 | 8.3cm</div>
+                        <div class="tags"><span class="tag">#贪吃</span><span class="tag">#胖胖龟</span></div>
+                        <div class="desc">为了吃可以克服一切恐惧，闻到饭香就兴奋。</div>
+                        <div class="btn-diary" onclick="flipCard('turtle-waiwai')">📝 记录 / 测量</div>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="back-header"><span class="back-title">📝 档案本</span><button class="btn-back" onclick="flipCard('turtle-waiwai')">↩️</button></div>
+                    <div class="section-title">📒 随笔日记</div>
+                    <textarea class="diary-input" placeholder="记录今天的小趣事..." oninput="saveDiary('turtle-waiwai', this.value)"></textarea>
+                    <div class="section-title">📏 成长记录 (体长cm)</div>
+                    <div class="measure-box">
+                        <div class="input-group"><input type="date" class="input-date" id="date-turtle-waiwai"><input type="number" class="input-len" id="len-turtle-waiwai" placeholder="cm" step="0.1"><button class="btn-add" onclick="addRecord('turtle-waiwai')">添加</button></div>
+                        <ul class="history-list" id="list-turtle-waiwai"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow-down">⬇️</div>
+        </section>
+
+        <section class="page">
+            <div class="card-container" id="turtle-tutu">
+                <div class="card-face card-front">
+                    <div class="photo-area" onclick="triggerUpload('turtle-tutu')">
+                        <img id="img-turtle-tutu" src="https://images.unsplash.com/photo-1459664018906-085c36f472af?w=800&q=80">
+                        <div class="photo-overlay">📷 换照片</div>
+                        <input type="file" id="file-turtle-tutu" hidden accept="image/*" onchange="uploadPhoto(event, 'turtle-tutu')">
+                    </div>
+                    <div class="info-area">
+                        <div class="header"><div class="name">🐢 图图</div><span class="gender-badge unknown">⚧ 未知</span></div>
+                        <div class="breed-info">地图龟 | 2.4cm</div>
+                        <div class="tags"><span class="tag">#好奇</span><span class="tag">#逃跑快</span></div>
+                        <div class="desc">吃完就跑绝不留恋，超喜欢晒太阳。</div>
+                        <div class="btn-diary" onclick="flipCard('turtle-tutu')">📝 记录 / 测量</div>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="back-header"><span class="back-title">📝 档案本</span><button class="btn-back" onclick="flipCard('turtle-tutu')">↩️</button></div>
+                    <div class="section-title">📒 随笔日记</div>
+                    <textarea class="diary-input" placeholder="记录..." oninput="saveDiary('turtle-tutu', this.value)"></textarea>
+                    <div class="section-title">📏 成长记录 (体长cm)</div>
+                    <div class="measure-box">
+                        <div class="input-group"><input type="date" class="input-date" id="date-turtle-tutu"><input type="number" class="input-len" id="len-turtle-tutu" placeholder="cm" step="0.1"><button class="btn-add" onclick="addRecord('turtle-tutu')">添加</button></div>
+                        <ul class="history-list" id="list-turtle-tutu"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow-down">⬇️</div>
+        </section>
+
+        <section class="page">
+            <div class="card-container" id="turtle-guaiguai">
+                <div class="card-face card-front">
+                    <div class="photo-area" onclick="triggerUpload('turtle-guaiguai')">
+                        <img id="img-turtle-guaiguai" src="https://images.unsplash.com/photo-1463695966141-8637772da34f?w=800&q=80">
+                        <div class="photo-overlay">📷 换照片</div>
+                        <input type="file" id="file-turtle-guaiguai" hidden accept="image/*" onchange="uploadPhoto(event, 'turtle-guaiguai')">
+                    </div>
+                    <div class="info-area">
+                        <div class="header"><div class="name">🐢 乖乖</div><span class="gender-badge male">♂ GG</span></div>
+                        <div class="breed-info">草龟</div>
+                        <div class="tags"><span class="tag">#老实龟</span><span class="tag">#干饭</span></div>
+                        <div class="desc">默默无闻的干饭机器，性格内向害羞。</div>
+                        <div class="btn-diary" onclick="flipCard('turtle-guaiguai')">📝 记录 / 测量</div>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="back-header"><span class="back-title">📝 档案本</span><button class="btn-back" onclick="flipCard('turtle-guaiguai')">↩️</button></div>
+                    <div class="section-title">📒 随笔日记</div>
+                    <textarea class="diary-input" placeholder="记录..." oninput="saveDiary('turtle-guaiguai', this.value)"></textarea>
+                    <div class="section-title">📏 成长记录 (体长cm)</div>
+                    <div class="measure-box">
+                        <div class="input-group"><input type="date" class="input-date" id="date-turtle-guaiguai"><input type="number" class="input-len" id="len-turtle-guaiguai" placeholder="cm" step="0.1"><button class="btn-add" onclick="addRecord('turtle-guaiguai')">添加</button></div>
+                        <ul class="history-list" id="list-turtle-guaiguai"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow-down">⬇️</div>
+        </section>
+
+        <section class="page">
+            <div class="card-container" id="turtle-huahua">
+                <div class="card-face card-front">
+                    <div class="photo-area" onclick="triggerUpload('turtle-huahua')">
+                        <img id="img-turtle-huahua" src="https://images.unsplash.com/photo-1548366565-6bbab241282d?w=800&q=80">
+                        <div class="photo-overlay">📷 换照片</div>
+                        <input type="file" id="file-turtle-huahua" hidden accept="image/*" onchange="uploadPhoto(event, 'turtle-huahua')">
+                    </div>
+                    <div class="info-area">
+                        <div class="header"><div class="name">🐢 花花</div><span class="gender-badge male">♂ GG</span></div>
+                        <div class="breed-info">混血?</div>
+                        <div class="tags"><span class="tag">#歪脖子</span><span class="tag">#随缘枪法</span></div>
+                        <div class="desc">吃饭瞄不准，喜欢沿着缸边瞎扑腾。</div>
+                        <div class="btn-diary" onclick="flipCard('turtle-huahua')">📝 记录 / 测量</div>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="back-header"><span class="back-title">📝 档案本</span><button class="btn-back" onclick="flipCard('turtle-huahua')">↩️</button></div>
+                    <div class="section-title">📒 随笔日记</div>
+                    <textarea class="diary-input" placeholder="记录..." oninput="saveDiary('turtle-huahua', this.value)"></textarea>
+                    <div class="section-title">📏 成长记录 (体长cm)</div>
+                    <div class="measure-box">
+                        <div class="input-group"><input type="date" class="input-date" id="date-turtle-huahua"><input type="number" class="input-len" id="len-turtle-huahua" placeholder="cm" step="0.1"><button class="btn-add" onclick="addRecord('turtle-huahua')">添加</button></div>
+                        <ul class="history-list" id="list-turtle-huahua"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow-down">⬇️</div>
+        </section>
+
+        <section class="page">
+            <div class="card-container" id="turtle-duanduan">
+                <div class="card-face card-front">
+                    <div class="photo-area" onclick="triggerUpload('turtle-duanduan')">
+                        <img id="img-turtle-duanduan" src="https://images.unsplash.com/photo-1551095897-425b0cb5130b?w=800&q=80">
+                        <div class="photo-overlay">📷 换照片</div>
+                        <input type="file" id="file-turtle-duanduan" hidden accept="image/*" onchange="uploadPhoto(event, 'turtle-duanduan')">
+                    </div>
+                    <div class="info-area">
+                        <div class="header"><div class="name">🐢 断断</div><span class="gender-badge unknown">⚧ 未知</span></div>
+                        <div class="breed-info">草龟 | 断尾天使</div>
+                        <div class="tags"><span class="tag">#社恐</span><span class="tag">#深夜食堂</span></div>
+                        <div class="desc">极度缺乏安全感，没人的时候才会偷偷出来吃饭。</div>
+                        <div class="btn-diary" onclick="flipCard('turtle-duanduan')">📝 记录 / 测量</div>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="back-header"><span class="back-title">📝 档案本</span><button class="btn-back" onclick="flipCard('turtle-duanduan')">↩️</button></div>
+                    <div class="section-title">📒 随笔日记</div>
+                    <textarea class="diary-input" placeholder="记录..." oninput="saveDiary('turtle-duanduan', this.value)"></textarea>
+                    <div class="section-title">📏 成长记录 (体长cm)</div>
+                    <div class="measure-box">
+                        <div class="input-group"><input type="date" class="input-date" id="date-turtle-duanduan"><input type="number" class="input-len" id="len-turtle-duanduan" placeholder="cm" step="0.1"><button class="btn-add" onclick="addRecord('turtle-duanduan')">添加</button></div>
+                        <ul class="history-list" id="list-turtle-duanduan"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="arrow-down">⬇️</div>
+        </section>
+
+    </div>
+
+    <script>
+        // 初始化日期
+        document.querySelectorAll('.input-date').forEach(el => el.valueAsDate = new Date());
+
+        // 翻转卡片
+        function flipCard(id) { document.getElementById(id).classList.toggle('flipped'); }
+
+        // --- 核心功能逻辑 ---
+
+        const turtleIds = ['turtle-pipi', 'turtle-zhugui', 'turtle-waiwai', 'turtle-tutu', 'turtle-guaiguai', 'turtle-huahua', 'turtle-duanduan'];
+
+        // 1. 触发文件选择
+        function triggerUpload(id) {
+            document.getElementById('file-' + id).click();
+        }
+
+        // 2. 处理照片上传 (包含压缩逻辑)
+        function uploadPhoto(event, id) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // 使用 FileReader 读取文件
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // 创建一个 Image 对象来处理压缩
+                const img = new Image();
+                img.src = e.target.result;
+                img.onload = function() {
+                    // 创建 Canvas 进行压缩
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    
+                    // 设置最大宽度 500px (足够手机看，但体积小)
+                    const maxWidth = 500;
+                    const scaleSize = maxWidth / img.width;
+                    canvas.width = maxWidth;
+                    canvas.height = img.height * scaleSize;
+
+                    // 绘制并压缩
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    // 转换为 base64 字符串 (JPEG 格式, 0.7 质量)
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+
+                    // 尝试保存到 localStorage
+                    try {
+                        localStorage.setItem('photo-' + id, dataUrl);
+                        // 更新页面上的图片
+                        document.getElementById('img-' + id).src = dataUrl;
+                    } catch (err) {
+                        alert("图片太大了，或者存储空间已满 😭");
+                        console.error(err);
+                    }
+                }
+            }
+            reader.readAsDataURL(file);
+        }
+
+        // 3. 存储日记
+        function saveDiary(id, value) { localStorage.setItem('diary-' + id, value); }
+
+        // 4. 添加记录
+        function addRecord(id) {
+            const d = document.getElementById('date-' + id).value;
+            const l = document.getElementById('len-' + id).value;
+            if (!l) { alert("请填写长度"); return; }
+            let records = JSON.parse(localStorage.getItem('growth-' + id) || '[]');
+            records.unshift({ date: d, len: l });
+            localStorage.setItem('growth-' + id, JSON.stringify(records));
+            document.getElementById('len-' + id).value = '';
+            renderList(id);
+        }
+
+        // 5. 渲染列表
+        function renderList(id) {
+            const list = document.getElementById('list-' + id);
+            const records = JSON.parse(localStorage.getItem('growth-' + id) || '[]');
+            if (records.length === 0) list.innerHTML = '<li class="empty-tip">暂无记录</li>';
+            else list.innerHTML = records.map(r => `<li class="history-item"><span>${r.date}</span><span>${r.len} cm</span></li>`).join('');
+        }
+
+        // 6. 页面加载初始化
+        window.onload = function() {
+            turtleIds.forEach(id => {
+                // 加载日记
+                const diary = localStorage.getItem('diary-' + id);
+                if (diary) document.querySelector(`#${id} .diary-input`).value = diary;
+                
+                // 加载照片 (关键步骤)
+                const photo = localStorage.getItem('photo-' + id);
+                if (photo) document.getElementById('img-' + id).src = photo;
+
+                // 加载列表
+                renderList(id);
+            });
+        }
+    </script>
+</body>
+</html>
